@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: ws://127.0.0.1:8765; worker-src 'self' blob:" />
+<title>CYCLOPS Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+:root { --bg:#0b0b11; --panel:#12131a; --line:rgba(255,255,255,.07); --muted:#9a9aab; --violet:#8f66ff; }
+* { box-sizing:border-box; margin:0; padding:0 }
+body { background:var(--bg); color:#fff; font-family:"Figtree", system-ui, sans-serif; min-height:100vh; overflow-x:hidden }
+header { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 18px; background:var(--panel); border-bottom:1px solid var(--line) }
+.brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:18px; margin-right:auto }
+.orb { width:22px; height:22px; border-radius:50%; background:radial-gradient(circle at 32% 28%, #c9b8ff, #8b6cff 40%, #3a24b8); box-shadow:0 0 12px rgba(124,77,255,.55) }
+button, select, input[type=text] { font:inherit; color:#eee; background:#1c1d27; border:1px solid var(--line); border-radius:9px; padding:8px 12px; cursor:pointer }
+button:hover { background:#252634 }
+button.primary { background:linear-gradient(180deg,#8f66ff,#7c4dff); border:0; color:#fff; font-weight:600 }
+button.rec { background:#b3261e; border:0; color:#fff; font-weight:600 }
+button:disabled { opacity:.5; cursor:default }
+.status { font-size:13px; color:var(--muted); width:100%; }
+.wrap { display:grid; grid-template-columns: 240px 1fr 260px; gap:14px; padding:14px; }
+@media (max-width:1000px) { .wrap { grid-template-columns:1fr } }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; min-width:0 }
+.panel h3 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:10px }
+.list { display:grid; gap:6px; margin-bottom:10px }
+.item { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:#1a1b25; font-size:14px }
+.item.active { outline:1px solid var(--violet) }
+.item span.name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.item button { padding:4px 8px; font-size:12px }
+.program { position:relative; background:#000; border-radius:14px; overflow:hidden; border:1px solid var(--line); aspect-ratio:16/9; width:100% }
+.program canvas { width:100%; height:100%; display:block }
+.hidden-src { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none }
+.row { display:grid; gap:6px; margin-bottom:10px; font-size:13px; color:var(--muted) }
+.row select, .row input { width:100% }
+.tip { font-size:12px; color:#6f6f80; line-height:1.5; margin-top:10px }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="orb"></span>CYCLOPS Studio</div>
+  <button id="startCam" class="primary">Start camera</button>
+  <button id="recBtn" class="rec" disabled>Record</button>
+  <button id="vcBtn">Send to virtual camera</button>
+  <span class="status" id="status">Start the camera, then add sources. Everything runs on this device.</span>
+</header>
+
+<div class="wrap">
+  <!-- Scenes and sources -->
+  <section class="panel">
+    <h3>Scenes</h3>
+    <div class="list" id="sceneList"></div>
+    <button id="addScene" style="width:100%;margin-bottom:14px">+ New scene</button>
+    <h3>Sources in this scene</h3>
+    <div class="list" id="sourceList"></div>
+    <div style="display:grid;gap:6px">
+      <button id="addCam">+ Camera with mask</button>
+      <button id="addScreen">+ Screen share</button>
+      <button id="addImage">+ Image overlay</button>
+      <label><input type="file" id="imgFile" accept="image/png,image/webp" hidden /></label>
+      <button id="addText">+ Text</button>
+    </div>
+  </section>
+
+  <!-- Program output -->
+  <section>
+    <div class="program" id="programWrap">
+      <canvas id="program" width="1280" height="720"></canvas>
+    </div>
+    <p class="tip">Program is 1280x720 at 30 FPS. Record saves a WebM file. For Zoom or Teams, use OBS Virtual Camera with the Program window, or a future CYCLOPS virtual camera.</p>
+  </section>
+
+  <!-- Properties -->
+  <section class="panel">
+    <h3>Selected source</h3>
+    <div id="props"><p class="tip">Select a source to edit its position and size.</p></div>
+    <h3 style="margin-top:14px">3D mask</h3>
+    <div class="row">
+      <label>Upload 3D mask (.glb/.gltf)<input type="file" id="maskFile" accept=".glb,.gltf" /></label>
+      <label>Mask scale <input type="range" id="maskScale" min="0.5" max="2" step="0.01" value="1" /></label>
+      <label>Mask Offset Y <input type="range" id="maskOffY" min="-0.5" max="0.5" step="0.01" value="0" /></label>
+      <button id="flipMask">Flip mask front</button>
+    </div>
+  </section>
+</div>
+
+<!-- hidden working elements -->
+<video id="camVideo" class="hidden-src" playsinline muted></video>
+<canvas id="camCanvas" class="hidden-src"></canvas>
+<canvas id="maskGl" class="hidden-src"></canvas>
+<video id="screenVideo" class="hidden-src" playsinline muted></video>
+
+<script type="module" src="studio.js"></script>
+</body>
+</html>

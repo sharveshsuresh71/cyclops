@@ -1,0 +1,4 @@
+websockets>=12
+numpy
+opencv-python
+pyvirtualcam
