@@ -1,163 +1,128 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="dark" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob:; worker-src 'self' blob:" />
-<title>CYCLOPS — 3D Face Mask</title>
+<title>CYCLOPS — 3D face mask</title>
+<meta name="description" content="CYCLOPS runs a 3D face mask in your browser. Video and masks never leave your device." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
 <style>
-:root {
-  --bg:#0b0b11; --nav:#12131a; --line:rgba(255,255,255,0.06);
-  --text:#fff; --muted:#a3a3b2; --link:#c8c8d4; --violet:#7c4dff; --violet-2:#8f66ff; --nav-h:62px;
-}
-* { box-sizing:border-box; margin:0; padding:0 }
-html, body { background:var(--bg); color:var(--text) }
-body { font-family:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing:antialiased; overflow-x:hidden }
-a { color:inherit; text-decoration:none }
-[hidden] { display:none !important }
+  :root {
+    --bg: #000;
+    --ink: #f4f2ef;
+    --dim: #8c8783;
+    --line: rgba(244,242,239,.28);
+    --pad: clamp(14px, 2.6vw, 34px);
+    --ease: cubic-bezier(.22,.61,.36,1);
+    --serif: "Playfair Display", "Times New Roman", serif;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  html { background: #000; scrollbar-gutter: stable; }
+  body {
+    margin: 0; background: #000; color: var(--ink);
+    font-family: var(--sans); font-weight: 300;
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh; min-height: 100dvh; overflow-x: hidden; overscroll-behavior-y: none;
+  }
+  img { display: block; max-width: 100%; }
+  a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 
-/* NAV */
-.nav { position:fixed; top:0; left:0; right:0; z-index:20; height:var(--nav-h); background:rgba(18,19,26,0.86); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); border-bottom:1px solid var(--line) }
-.nav-inner { max-width:1344px; height:100%; margin:0 auto; padding:0 68px; display:flex; align-items:center; justify-content:space-between }
-.brand { display:flex; align-items:center; gap:11px; font-weight:600; font-size:21px; letter-spacing:-0.01em }
-.brand-orb { width:26px; height:26px; border-radius:50%; background:radial-gradient(circle at 32% 28%, #c9b8ff 0%, #8b6cff 38%, #5b3df0 72%, #3a24b8 100%); box-shadow:0 0 14px rgba(124,77,255,.55), inset -2px -3px 6px rgba(20,8,70,.55) }
-.nav-right { display:flex; align-items:center; gap:30px }
-.nav-links { display:flex; gap:38px; font-size:14px; font-weight:500; color:var(--link) }
-.nav-links a { transition:color .2s }
-.nav-links a:hover { color:#fff }
-.btn-open { background:#fff; color:#0b0b11; font-weight:600; font-size:14px; padding:10px 19px; border-radius:999px; transition:transform .2s, box-shadow .2s }
-.btn-open:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(255,255,255,.15) }
-.menu-btn { display:none; width:40px; height:40px; border-radius:12px; background:rgba(255,255,255,.06); border:1px solid var(--line); cursor:pointer; align-items:center; justify-content:center; position:relative }
-.menu-btn span, .menu-btn span::before, .menu-btn span::after { display:block; width:16px; height:1.6px; background:#fff; border-radius:2px; transition:transform .25s, background .25s }
-.menu-btn span { position:relative }
-.menu-btn span::before, .menu-btn span::after { content:""; position:absolute; left:0 }
-.menu-btn span::before { top:-5px }
-.menu-btn span::after { top:5px }
-.nav.open .menu-btn span { background:transparent }
-.nav.open .menu-btn span::before { top:0; transform:rotate(45deg) }
-.nav.open .menu-btn span::after { top:0; transform:rotate(-45deg) }
-.mobile-panel { display:none; position:absolute; top:calc(var(--nav-h) + 8px); left:16px; right:16px; background:rgba(20,21,30,.96); border:1px solid var(--line); border-radius:18px; padding:8px; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,.5) }
-.mobile-panel a { padding:14px 16px; border-radius:12px; font-weight:500; color:var(--link) }
-.mobile-panel a:hover { background:rgba(255,255,255,.05); color:#fff }
-.nav.open .mobile-panel { display:flex }
+  header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 60;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: calc(var(--pad) * .8) var(--pad) calc(var(--pad) * .35);
+    mix-blend-mode: difference;
+  }
+  .wordmark { font-family: var(--serif); font-size: clamp(19px, 2.1vw, 27px); letter-spacing: .005em; color: #fff; white-space: nowrap; }
+  .wordmark em { font-style: normal; }
+  .nav-links { display: flex; gap: 22px; font-size: 13px; color: #fff; }
+  .nav-links a:hover { opacity: .6; }
 
-/* HERO */
-.hero { position:relative; min-height:100vh; min-height:100svh; overflow:hidden; isolation:isolate }
-.hero::after { content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
-  background:
-    repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 1px, transparent 1px 7px),
-    radial-gradient(120% 80% at 50% 0%, transparent 55%, rgba(0,0,0,.45) 100%) }
-.hero-inner { position:relative; z-index:1; max-width:1344px; margin:0 auto; min-height:inherit; padding:calc(var(--nav-h) + 40px) 68px 80px; display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:center }
-.copy { max-width:600px }
-h1 { font-size:clamp(40px, 5.1vw, 70px); line-height:1.04; font-weight:700; letter-spacing:-0.025em }
-.sub { margin-top:26px; color:var(--muted); font-size:clamp(17px, 1.65vw, 22px); line-height:1.55; font-weight:400 }
-.controls { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:36px }
-.btn { display:inline-flex; align-items:center; justify-content:center; height:52px; padding:0 28px; border-radius:999px; background:linear-gradient(180deg, #8f66ff, #7c4dff); color:#fff; font-family:inherit; font-weight:600; font-size:17px; border:0; cursor:pointer; box-shadow:inset 0 1px 0 rgba(255,255,255,.22); transition:transform .25s, filter .25s }
-.btn:hover { transform:translateY(-2px); filter:brightness(1.08) }
-.btn:disabled { opacity:.5; cursor:default; transform:none; filter:none }
-.btn-ghost { display:inline-flex; align-items:center; justify-content:center; height:52px; padding:0 22px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid var(--line); color:#eee; font-family:inherit; font-weight:600; font-size:15px; cursor:pointer }
-.btn-ghost:hover { background:rgba(255,255,255,.1) }
-.btn-ghost input { display:none }
-.tuning { display:grid; gap:14px; margin-top:28px; max-width:420px }
-.tuning label { display:grid; gap:6px; font-size:14px; color:var(--muted) }
-input[type=range] { width:100%; accent-color:var(--violet-2) }
-#status { margin-top:18px; font-size:14px; color:var(--muted); min-height:1.2em; line-height:1.5 }
-.note { margin-top:22px; font-size:12px; color:#6f6f80; max-width:520px; line-height:1.5 }
+  main { padding: 0 var(--pad); }
+  .hero {
+    min-height: 100vh; min-height: 100dvh;
+    display: grid; place-items: center; text-align: center;
+    padding-top: 80px;
+  }
+  .hero h1 {
+    font-family: var(--serif); font-weight: 400;
+    font-size: clamp(38px, 7vw, 92px); line-height: 1.04; letter-spacing: -.01em;
+    margin: 0 0 22px;
+  }
+  .hero h1 em { font-style: italic; }
+  .hero p { color: rgba(244,242,239,.72); font-size: clamp(14px, 1.4vw, 17px); line-height: 1.6; max-width: 540px; margin: 0 auto 36px; }
+  .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; padding: 12px 22px;
+    border: 1px solid rgba(244,242,239,.45); border-radius: 999px;
+    font-size: 12px; letter-spacing: .18em; text-transform: uppercase;
+    transition: border-color .35s var(--ease), background .35s var(--ease);
+  }
+  .btn:hover { border-color: #fff; background: rgba(255,255,255,.06); }
+  .btn.solid { background: var(--ink); color: #000; border-color: var(--ink); }
+  .btn.solid:hover { background: #fff; }
 
-/* STAGE: video and 3D overlay are mirrored together so the mask lines up */
-.stage-wrap { position:relative; width:100%; aspect-ratio:4 / 3; border-radius:24px; overflow:hidden; background:#000; border:1px solid var(--line); box-shadow:0 30px 80px rgba(0,0,0,.5), 0 0 80px rgba(124,77,255,.12) }
-.stage-wrap video, .stage-wrap canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1) }
-.stage-wrap canvas { pointer-events:none }
+  section { padding: clamp(60px, 10vh, 120px) 0; border-top: 1px solid var(--line); }
+  section h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 3vw, 40px); margin: 0 0 28px; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: clamp(18px, 2.4vw, 32px); }
+  .step { border-top: 1px solid var(--line); padding-top: 18px; }
+  .step b { display: block; font-family: var(--serif); font-weight: 400; font-size: 20px; margin-bottom: 8px; }
+  .step span { color: rgba(244,242,239,.72); font-size: 14px; line-height: 1.6; }
 
-/* LIVE OUTPUT (streamer layout) */
-.out-panel { width:100%; margin-top:20px; border-radius:18px; overflow:hidden; border:1px solid var(--line); background:#000 }
-.out-panel canvas { display:block; width:100%; height:auto }
-.out-label { font-size:12px; color:#6f6f80; padding:8px 12px; background:rgba(255,255,255,.03) }
+  footer {
+    padding: 28px var(--pad) calc(28px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    font-size: 12.5px; color: var(--dim);
+  }
 
-/* RESPONSIVE */
-@media (max-width:1100px) {
-  .nav-inner, .hero-inner { padding-left:40px; padding-right:40px }
-  .nav-links { gap:26px }
-}
-@media (max-width:860px) {
-  .nav-links { display:none }
-  .menu-btn { display:inline-flex }
-  .nav-right { gap:10px }
-  .hero-inner { grid-template-columns:1fr; text-align:center; justify-items:center; padding:calc(var(--nav-h) + 20px) 24px 56px; gap:32px }
-  .copy { max-width:560px }
-  h1 { font-size:clamp(36px, 9.2vw, 56px) }
-  .sub { margin-top:16px }
-  .controls { justify-content:center; margin-top:26px }
-  .tuning { margin-left:auto; margin-right:auto }
-  .stage-wrap { width:100% }
-}
-@media (max-width:480px) {
-  .nav-inner { padding:0 16px }
-  .hero-inner { padding:calc(var(--nav-h) + 16px) 16px 40px }
-  .brand { font-size:19px }
-  .btn-open { padding:9px 15px; font-size:13px }
-  .btn { height:54px; padding:0 30px; font-size:18px }
-}
-@media (prefers-reduced-motion: reduce) { * { transition:none !important } }
+  @media (max-width: 640px) {
+    .nav-links { gap: 14px; font-size: 12px; }
+    .hero { padding-top: 110px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; }
+  }
 </style>
 </head>
 <body>
-
-<header class="nav" id="nav">
-  <div class="nav-inner">
-    <a class="brand" href="#"><span class="brand-orb"></span>CYCLOPS</a>
-    <div class="nav-right">
-      <nav class="nav-links"><a href="#">Overview</a><a href="#">Privacy</a><a href="#">Help</a></nav>
-      <a class="btn-open" href="#stage">Try it</a>
-      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false"><span></span></button>
-    </div>
-    <div class="mobile-panel"><a href="#">Overview</a><a href="#">Privacy</a><a href="#">Help</a></div>
-  </div>
+<header>
+  <a class="wordmark" href="#" aria-label="CYCLOPS home">CYC<em>LOPS</em></a>
+  <nav class="nav-links">
+    <a href="app.html">Open app</a>
+    <a href="studio.html">Studio</a>
+  </nav>
 </header>
 
-<main class="hero">
-  <div class="hero-inner">
-    <div class="copy">
-      <h1>Your face,<br />your 3D mask</h1>
-      <p class="sub">Upload any 3D face mask (.glb or .gltf). It follows your head, covers the back too, and moves with your jaw when it has one.<br />Everything stays on your device.</p>
-      <div class="controls">
-        <button class="btn" id="start">Start camera</button>
-        <button class="btn-ghost" id="mask" aria-pressed="true">Mask: On</button>
-        <label class="btn-ghost">Upload 3D mask<input id="file" type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" /></label>
-      </div>
-      <div class="controls">
-        <button class="btn-ghost" id="flip">Flip front</button>
-        <button class="btn-ghost" id="layout">Streamer layout</button>
-      </div>
-      <div class="tuning">
-        <label>Scale <input id="scale" type="range" min="0.5" max="2" step="0.01" value="1" /></label>
-        <label>Offset Y <input id="offY" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
-        <label>Background <select id="bgMode"><option value="camera">Camera</option><option value="color">Solid color</option></select></label>
-        <label>Colour <input id="bgColor" type="color" value="#00b140" /></label>
-        <label>Offset X <input id="offX" type="range" min="-0.5" max="0.5" step="0.01" value="0" /></label>
-      </div>
-      <div id="status">Click “Start camera” to begin, then upload a 3D mask.</div>
-      <p class="note">Video is processed on this device only. Nothing is uploaded. Use masks only where everyone present knows you are using one.</p>
-    </div>
-
+<main>
+  <section class="hero">
     <div>
-      <div class="stage-wrap" id="stage">
-        <video id="video" playsinline muted></video>
-        <canvas id="bg"></canvas>
-        <canvas id="gl"></canvas>
-      </div>
-      <div class="out-panel" id="outPanel" hidden>
-        <div class="out-label">Live output: your screen with your masked face in the corner</div>
-        <canvas id="out"></canvas>
+      <h1>Your face, <em>in 3D</em>.</h1>
+      <p>Upload any 3D face mask and it follows your head and blends into the background of your choice. Everything runs on your device. Video and masks never leave your computer.</p>
+      <div class="actions">
+        <a class="btn solid" href="app.html">Open the app</a>
+        <a class="btn" href="studio.html">Streamer studio</a>
       </div>
     </div>
-  </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <div class="steps">
+      <div class="step"><b>1. Start the camera</b><span>Allow access and your face is detected on the device.</span></div>
+      <div class="step"><b>2. Upload a mask</b><span>Use a .glb or .gltf file up to 25 MB. It is centred and scaled automatically.</span></div>
+      <div class="step"><b>3. Adjust</b><span>Flip the front, change the scale, or move the mask until it fits.</span></div>
+      <div class="step"><b>4. Stream</b><span>Use the streamer layout or the virtual camera bridge for Zoom, Teams, and Discord.</span></div>
+    </div>
+  </section>
 </main>
 
-<script type="module" src="app.js"></script>
+<footer>
+  <span>CYCLOPS · runs in your browser</span>
+  <span>Video and masks stay on your device</span>
+</footer>
 </body>
 </html>
