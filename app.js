@@ -20,13 +20,14 @@ const HEAD_UNITS = 15;
 const FACE_MATRIX_FLIP = new THREE.Matrix4().makeScale(1, -1, -1);
 
 // Three.js scene
-const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true, premultipliedAlpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setClearColor(0x000000, 0);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, 4 / 3, 0.1, 1000);
-scene.add(new THREE.AmbientLight(0xffffff, 1.0));
-const sun = new THREE.DirectionalLight(0xffffff, 2.0);
+scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(0.5, 1, 1);
 scene.add(sun);
 
@@ -45,7 +46,7 @@ let screenStream = null, screenVideo = null, compositeCtx = null;
 
 let landmarker = null, stream = null, running = false;
 let model = null, jawBone = null, jawBaseRot = 0, morphJaw = null;
-let userFlip = 0, maskOn = true;
+let userFlip = 0, maskOn = true, frameCount = 0;
 
 function setStatus(msg) { statusEl.textContent = msg; }
 
@@ -66,7 +67,7 @@ async function startCamera() {
   startBtn.disabled = true;
   try {
     await ensureLandmarker();
-    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
     video.srcObject = stream;
     await video.play();
     glCanvas.width = video.videoWidth;
@@ -248,14 +249,34 @@ function loop() {
     const hasFace = res.faceLandmarks?.length > 0;
     const m = res.facialTransformationMatrixes?.[0]?.data;
 
-    if (hasFace && m) {
-      const pose = new THREE.Matrix4().fromArray(m).premultiply(FACE_MATRIX_FLIP);
-      const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-      pose.decompose(p, q, s);
-      anchor.position.copy(p);
-      anchor.quaternion.copy(q);
+    if (hasFace) {
+      // Place the mask from landmarks: screen position and size come from the face,
+      // so it can't end up behind the camera or far off-screen.
+      const lm = res.faceLandmarks[0];
+      const D = 40;                                    // distance of the mask from the camera
+      const halfH = D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      const halfW = halfH * camera.aspect;
+      const unitsPerPx = (2 * halfH) / video.videoHeight;
+      const faceWpx = Math.hypot((lm[454].x - lm[234].x) * video.videoWidth, (lm[454].y - lm[234].y) * video.videoHeight);
+      const faceWUnits = faceWpx * unitsPerPx;
+      const cx = (lm[10].x + lm[152].x) / 2, cy = (lm[10].y + lm[152].y) / 2;   // head centre
+      anchor.position.set((cx * 2 - 1) * halfW, (1 - cy * 2) * halfH, -D);
+      anchor.scale.setScalar(Math.max(0.01, (faceWUnits * 1.25) / (0.75 * HEAD_UNITS)));
+      if (m) {
+        const pose = new THREE.Matrix4().fromArray(m).premultiply(FACE_MATRIX_FLIP);
+        const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+        pose.decompose(p, q, sc);
+        anchor.quaternion.copy(q);                     // head tilt only; position comes from landmarks
+      }
     }
     anchor.visible = hasFace && !!model && maskOn;
+
+    // Debug readout (every 15 frames): shows face detection and mask placement
+    frameCount = (frameCount + 1) % 15;
+    if (frameCount === 0 && model) {
+      const z = anchor.position.z.toFixed(1);
+      setStatus(`Face: ${hasFace ? "yes" : "NO"} | matrix: ${m ? "yes" : "no"} | mask z: ${z} | scale: ${anchor.scale.x.toFixed(2)} | visible: ${anchor.visible} | scale: ${fit.scale.x.toFixed(2)}`);
+    }
 
     if (hasFace && model) {
       const jaw = res.faceBlendshapes?.[0]?.categories?.find(c => c.categoryName === "jawOpen")?.score ?? 0;
