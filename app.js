@@ -51,6 +51,7 @@ let screenStream = null, screenVideo = null, compositeCtx = null;
 let landmarker = null, segmenter = null, segFailed = false, stream = null, running = false;
 let model = null, jawBone = null, jawBaseRot = 0, morphJaw = null;
 let userFlip = 0, maskOn = true, frameCount = 0;
+let maskDims = null;                              // mask size in scene units, before fit scale
 const smooth = { x: 0, y: 0, s: 1 };
 let poseReady = false;
 
@@ -225,6 +226,7 @@ function installModel(root) {
   root.position.sub(center);
   root.scale.setScalar(HEAD_UNITS / maxDim);
   root.updateMatrixWorld(true);
+  maskDims = size.clone().multiplyScalar(HEAD_UNITS / maxDim);   // size after normalising to HEAD_UNITS
   if (jawBone) jawBaseRot = jawBone.rotation.x;
 
   model = root;
@@ -329,11 +331,20 @@ function loop() {
       const halfH = D * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
       const halfW = halfH * camera.aspect;
       const unitsPerPx = (2 * halfH) / video.videoHeight;
-      const faceWpx = Math.hypot((lm[454].x - lm[234].x) * video.videoWidth, (lm[454].y - lm[234].y) * video.videoHeight);
+      // Face height (forehead to chin) and full face width, from all landmarks
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const faceHpx = Math.hypot((lm[152].x - lm[10].x) * vw, (lm[152].y - lm[10].y) * vh);
+      let minX = 1, maxX = 0;
+      for (const p of lm) { if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; }
+      const faceWpx = (maxX - minX) * vw;
+      const faceHUnits = faceHpx * unitsPerPx;
       const faceWUnits = faceWpx * unitsPerPx;
       const cx = (lm[10].x + lm[152].x) / 2, cy = (lm[10].y + lm[152].y) / 2;   // head centre
       const tx = (cx * 2 - 1) * halfW, ty = (1 - cy * 2) * halfH;
-      const ts = Math.max(0.01, (faceWUnits * 1.25) / (0.75 * HEAD_UNITS));
+      // Fit the mask's height to the face height with a 12% margin, so it covers the whole face
+      const ts = maskDims && maskDims.y > 0
+        ? Math.max(0.01, (faceHUnits * 1.12) / maskDims.y)
+        : Math.max(0.01, (faceWUnits * 1.25) / (0.75 * HEAD_UNITS));
       if (!poseReady) { smooth.x = tx; smooth.y = ty; smooth.s = ts; poseReady = true; }
       const k = 0.4;                                  // smoothing: lower = steadier, higher = faster
       smooth.x += (tx - smooth.x) * k; smooth.y += (ty - smooth.y) * k; smooth.s += (ts - smooth.s) * k;
