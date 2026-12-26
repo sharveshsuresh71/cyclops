@@ -1,13 +1,17 @@
 // CYCLOPS: 3D face mask. Runs entirely on this device.
-import { FilesetResolver, FaceLandmarker } from './vendor/vision_bundle.mjs';
+import { FilesetResolver, FaceLandmarker, ImageSegmenter } from './vendor/vision_bundle.mjs';
 import * as THREE from './vendor/three/build/three.module.js';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $("video"), glCanvas = $("gl"), statusEl = $("status");
 const startBtn = $("start"), fileInput = $("file"), flipBtn = $("flip"), maskBtn = $("mask"), layoutBtn = $("layout");
-const scaleInput = $("scale"), offYInput = $("offY"), menuBtn = $("menuBtn"), nav = $("nav");
+const scaleInput = $("scale"), offXInput = $("offX"), offYInput = $("offY"), menuBtn = $("menuBtn"), nav = $("nav");
 const outPanel = $("outPanel"), outCanvas = $("out");
+const bgCanvas = $("bg"), bgMode = $("bgMode"), bgColor = $("bgColor");
+const bgCtx = bgCanvas.getContext("2d");
+const personCv = document.createElement("canvas"), personCtx = personCv.getContext("2d");
+const maskCv = document.createElement("canvas"), maskCtx = maskCv.getContext("2d");
 
 // Menu
 menuBtn.addEventListener("click", () => {
@@ -44,7 +48,7 @@ const ictx = insetCv.getContext("2d");
 // Screen-share composite
 let screenStream = null, screenVideo = null, compositeCtx = null;
 
-let landmarker = null, stream = null, running = false;
+let landmarker = null, segmenter = null, segFailed = false, stream = null, running = false;
 let model = null, jawBone = null, jawBaseRot = 0, morphJaw = null;
 let userFlip = 0, maskOn = true, frameCount = 0;
 
@@ -63,6 +67,38 @@ async function ensureLandmarker() {
   });
 }
 
+async function ensureSegmenter() {
+  if (segmenter || segFailed) return;
+  try {
+    const fileset = await FilesetResolver.forVisionTasks("./vendor/wasm");
+    segmenter = await ImageSegmenter.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: "./vendor/selfie_segmenter.tflite", delegate: "CPU" },
+      runningMode: "VIDEO",
+      outputConfidenceMasks: true,
+      outputCategoryMask: false,
+    });
+  } catch (err) {
+    segFailed = true;
+    console.warn("Background model not loaded:", err);
+  }
+}
+
+// Background switch: camera or solid colour behind you
+bgMode.addEventListener("change", async () => {
+  if (bgMode.value === "color") {
+    await ensureSegmenter();
+    if (segFailed) { bgMode.value = "camera"; setStatus("Put selfie_segmenter.tflite in vendor/ to use a solid background."); return; }
+  }
+  applyBgMode();
+});
+
+
+function applyBgMode() {
+  const color = bgMode.value === "color";
+  video.style.opacity = color ? "0" : "";
+  bgCanvas.style.display = color ? "" : "none";
+}
+
 async function startCamera() {
   startBtn.disabled = true;
   try {
@@ -74,6 +110,11 @@ async function startCamera() {
     glCanvas.height = video.videoHeight;
     insetCv.width = video.videoWidth;
     insetCv.height = video.videoHeight;
+    bgCanvas.width = video.videoWidth;
+    bgCanvas.height = video.videoHeight;
+    personCv.width = video.videoWidth;
+    personCv.height = video.videoHeight;
+    applyBgMode();
     renderer.setSize(video.videoWidth, video.videoHeight, false);
     camera.aspect = video.videoWidth / video.videoHeight;
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(video.videoHeight / (2 * video.videoWidth)));
@@ -202,13 +243,14 @@ function disposeTree(obj) {
 
 function applyManual() {
   fit.scale.setScalar(Number(scaleInput.value));
-  fit.position.set(0, Number(offYInput.value) * HEAD_UNITS, 0);
+  fit.position.set(Number(offXInput.value) * HEAD_UNITS, Number(offYInput.value) * HEAD_UNITS, 0);
   fit.rotation.y = userFlip * Math.PI;
 }
 
 flipBtn.addEventListener("click", () => { userFlip ^= 1; applyManual(); });
 scaleInput.addEventListener("input", applyManual);
 offYInput.addEventListener("input", applyManual);
+offXInput.addEventListener("input", applyManual);
 
 // Draw the mirrored camera frame plus the mask into the inset canvas
 function drawInset() {
@@ -218,6 +260,32 @@ function drawInset() {
   ictx.drawImage(video, 0, 0, w, h);
   if (maskOn) ictx.drawImage(glCanvas, 0, 0, w, h);
   ictx.restore();
+}
+
+// Solid colour background: draw the person (from the segmentation mask) over a flat colour
+function drawColorBackground() {
+  const res = segmenter.segmentForVideo(video, performance.now());
+  const conf = res.confidenceMasks?.[res.confidenceMasks.length > 1 ? 1 : 0];
+  if (!conf) return;
+  const mw = conf.width, mh = conf.height;
+  const data = conf.getAsFloat32Array();
+  if (maskCv.width !== mw || maskCv.height !== mh) { maskCv.width = mw; maskCv.height = mh; }
+  const img = maskCtx.createImageData(mw, mh);
+  for (let i = 0; i < data.length; i++) {
+    img.data[i * 4] = 255; img.data[i * 4 + 1] = 255; img.data[i * 4 + 2] = 255;
+    img.data[i * 4 + 3] = Math.round(data[i] * 255);
+  }
+  maskCtx.putImageData(img, 0, 0);
+  const W = bgCanvas.width, H = bgCanvas.height;
+  personCtx.globalCompositeOperation = "source-over";
+  personCtx.drawImage(video, 0, 0, W, H);
+  personCtx.globalCompositeOperation = "destination-in";
+  personCtx.imageSmoothingEnabled = true;
+  personCtx.drawImage(maskCv, 0, 0, W, H);
+  personCtx.globalCompositeOperation = "source-over";
+  bgCtx.fillStyle = bgColor.value;
+  bgCtx.fillRect(0, 0, W, H);
+  bgCtx.drawImage(personCv, 0, 0, W, H);
 }
 
 // Streamer layout: screen full size, masked camera in the bottom-right corner
@@ -284,6 +352,7 @@ function loop() {
       if (jawBone) jawBone.rotation.x = jawBaseRot - jaw * 0.35;
     }
     renderer.render(scene, camera);
+    if (bgMode.value === "color" && segmenter) drawColorBackground();
     drawInset();
     drawComposite();
   }
