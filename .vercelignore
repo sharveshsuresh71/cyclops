@@ -1,0 +1,11 @@
+# Local-only tools: the OBS virtual camera bridge runs on the user's own PC,
+# not on Vercel. Excluding it stops Vercel's Python builder from picking it up.
+bridge/
+obs/
+scenes/
+scenes-linux/
+scenes-mac/
+profile/
+check-setup.ps1
+check-setup.sh
+.git/
