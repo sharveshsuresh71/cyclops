@@ -51,6 +51,8 @@ let screenStream = null, screenVideo = null, compositeCtx = null;
 let landmarker = null, segmenter = null, segFailed = false, stream = null, running = false;
 let model = null, jawBone = null, jawBaseRot = 0, morphJaw = null;
 let userFlip = 0, maskOn = true, frameCount = 0;
+const smooth = { x: 0, y: 0, s: 1 };
+let poseReady = false;
 
 function setStatus(msg) { statusEl.textContent = msg; }
 
@@ -72,7 +74,7 @@ async function ensureSegmenter() {
   try {
     const fileset = await FilesetResolver.forVisionTasks("./vendor/wasm");
     segmenter = await ImageSegmenter.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: "./vendor/selfie_segmenter.tflite", delegate: "CPU" },
+      baseOptions: { modelAssetPath: "./vendor/selfie_segmenter.tflite", delegate: "GPU" },
       runningMode: "VIDEO",
       outputConfidenceMasks: true,
       outputCategoryMask: false,
@@ -281,7 +283,9 @@ function drawColorBackground() {
   personCtx.drawImage(video, 0, 0, W, H);
   personCtx.globalCompositeOperation = "destination-in";
   personCtx.imageSmoothingEnabled = true;
+  personCtx.filter = "blur(2px)";                  // soften the edge so it blends
   personCtx.drawImage(maskCv, 0, 0, W, H);
+  personCtx.filter = "none";
   personCtx.globalCompositeOperation = "source-over";
   bgCtx.fillStyle = bgColor.value;
   bgCtx.fillRect(0, 0, W, H);
@@ -328,8 +332,13 @@ function loop() {
       const faceWpx = Math.hypot((lm[454].x - lm[234].x) * video.videoWidth, (lm[454].y - lm[234].y) * video.videoHeight);
       const faceWUnits = faceWpx * unitsPerPx;
       const cx = (lm[10].x + lm[152].x) / 2, cy = (lm[10].y + lm[152].y) / 2;   // head centre
-      anchor.position.set((cx * 2 - 1) * halfW, (1 - cy * 2) * halfH, -D);
-      anchor.scale.setScalar(Math.max(0.01, (faceWUnits * 1.25) / (0.75 * HEAD_UNITS)));
+      const tx = (cx * 2 - 1) * halfW, ty = (1 - cy * 2) * halfH;
+      const ts = Math.max(0.01, (faceWUnits * 1.25) / (0.75 * HEAD_UNITS));
+      if (!poseReady) { smooth.x = tx; smooth.y = ty; smooth.s = ts; poseReady = true; }
+      const k = 0.4;                                  // smoothing: lower = steadier, higher = faster
+      smooth.x += (tx - smooth.x) * k; smooth.y += (ty - smooth.y) * k; smooth.s += (ts - smooth.s) * k;
+      anchor.position.set(smooth.x, smooth.y, -D);
+      anchor.scale.setScalar(smooth.s);
       if (m) {
         const pose = new THREE.Matrix4().fromArray(m).premultiply(FACE_MATRIX_FLIP);
         const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
@@ -338,6 +347,7 @@ function loop() {
       }
     }
     anchor.visible = hasFace && !!model && maskOn;
+    if (!hasFace) poseReady = false;
 
     // Debug readout (every 15 frames): shows face detection and mask placement
     frameCount = (frameCount + 1) % 15;
