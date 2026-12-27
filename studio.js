@@ -1,4 +1,5 @@
-// CYCLOPS Studio: scenes, sources, live program output, recording. Runs on this device.
+// CYCLOPS Studio: scenes, preview and program, transitions, mic mixer, hotkeys, recording.
+// Runs on this device. No OBS needed.
 import { FilesetResolver, FaceLandmarker } from './vendor/vision_bundle.mjs';
 import * as THREE from './vendor/three/build/three.module.js';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
@@ -6,6 +7,7 @@ import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status");
 const program = $("program"), pctx = program.getContext("2d");
+const preview = $("preview"), vctx = preview.getContext("2d");
 const camVideo = $("camVideo"), camCanvas = $("camCanvas"), cctx = camCanvas.getContext("2d");
 const maskGl = $("maskGl"), screenVideo = $("screenVideo");
 const MAX_MASK = 25 * 1024 * 1024, HEAD_UNITS = 15;
@@ -34,9 +36,11 @@ function sendVirtualCamera(now) {
 }
 
 // ---------- Scenes and layers ----------
+// previewScene is the scene you edit and see in the Preview pane.
+// liveScene is what the Program output (and recording) shows.
 let uid = 1;
 const scenes = [];
-let currentScene = 0, selected = null;
+let previewScene = 0, liveScene = 0, selected = null;
 const PRESETS = {
   full:   { x: 0, y: 0, w: 1, h: 1 },
   br:     { x: 0.72, y: 0.66, w: 0.26, h: 0.26 },
@@ -48,10 +52,9 @@ const PRESETS = {
 
 function newScene(name) {
   scenes.push({ name: name || `Scene ${scenes.length + 1}`, layers: [] });
-  if (scenes.length === 1) currentScene = 0;
   renderScenes();
 }
-function scene() { return scenes[currentScene]; }
+function scene() { return scenes[previewScene]; }
 function addLayer(type, extra = {}) {
   const layer = { id: uid++, type, name: extra.name || type, visible: true, preset: "br", source: null, text: extra.text || "", ...extra };
   scene().layers.push(layer);
@@ -64,10 +67,11 @@ function selectedLayer() { return scene()?.layers.find(l => l.id === selected) |
 function renderScenes() {
   const sl = $("sceneList"); sl.innerHTML = "";
   scenes.forEach((s, i) => {
-    const row = el("div", "item" + (i === currentScene ? " active" : ""));
-    row.append(el("span", "name", s.name));
-    const b = el("button", null, "Go");
-    b.onclick = () => { currentScene = i; selected = null; renderScenes(); };
+    const row = el("div", "item" + (i === previewScene ? " active" : ""));
+    const label = s.name + (i === liveScene ? "  (live)" : "");
+    row.append(el("span", "name", label));
+    const b = el("button", null, "Preview");
+    b.onclick = () => { previewScene = i; selected = null; renderScenes(); };
     row.append(b); sl.append(row);
   });
   const srcl = $("sourceList"); srcl.innerHTML = "";
@@ -91,7 +95,7 @@ function renderProps() {
     const o = el("option", null, k); o.value = k; if (k === l.preset) o.selected = true; sel.append(o);
   });
   sel.onchange = () => { l.preset = sel.value; };
-  const size = el("input"); size.type = "range"; size.min = "0.1"; size.max = "1"; size.step = "0.01"; size.value = "0.26";
+  const size = el("input"); size.type = "range"; size.min = "0.1"; size.max = "1"; size.step = "0.01"; size.value = String(l.sizeOverride ?? PRESETS[l.preset].w);
   size.oninput = () => { l.sizeOverride = Number(size.value); };
   const name = el("input"); name.type = "text"; name.value = l.name;
   name.onchange = () => { l.name = name.value || l.type; renderScenes(); };
@@ -118,6 +122,87 @@ function el(tag, cls, text) {
   if (text != null) e.textContent = text;
   return e;
 }
+
+// ---------- Preview, program, and transitions ----------
+const snap = document.createElement("canvas");
+snap.width = program.width; snap.height = program.height;
+const snapCtx = snap.getContext("2d");
+let trans = null;   // { start, dur } while a fade is running
+
+function take() {
+  if (previewScene === liveScene) { setStatus("That scene is already live."); return; }
+  const mode = $("transMode").value;
+  const ms = Math.max(0, Number($("transMs").value) || 0);
+  if (mode === "fade" && ms > 0) {
+    snapCtx.drawImage(program, 0, 0);          // freeze the old program frame
+    trans = { start: performance.now(), dur: ms };
+  } else {
+    trans = null;
+  }
+  liveScene = previewScene;
+  renderScenes();
+  setStatus(`Live: ${scenes[liveScene].name}`);
+}
+$("take").onclick = take;
+
+// ---------- Mic mixer ----------
+let audioCtx = null, micStream = null, micSrc = null, micGain = null, micAnalyser = null, micDest = null;
+let micMuted = false;
+const meterBuf = new Float32Array(512);
+
+async function enableMic() {
+  if (micStream) return;
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    audioCtx = audioCtx || new AudioContext();
+    micSrc = audioCtx.createMediaStreamSource(micStream);
+    micGain = audioCtx.createGain();
+    micAnalyser = audioCtx.createAnalyser(); micAnalyser.fftSize = 512;
+    micDest = audioCtx.createMediaStreamDestination();      // recording gets its audio here
+    micSrc.connect(micGain); micGain.connect(micAnalyser); micGain.connect(micDest);
+    applyMicGain();
+    $("micBtn").textContent = "Mic on"; $("micBtn").disabled = true;
+    setStatus("Microphone on.");
+  } catch (err) {
+    setStatus(err.name === "NotAllowedError" ? "Microphone permission denied." : "Could not open the microphone.");
+  }
+}
+function applyMicGain() {
+  if (micGain) micGain.gain.value = micMuted ? 0 : Number($("micGain").value);
+  $("micMute").textContent = micMuted ? "Unmute (M)" : "Mute (M)";
+}
+function toggleMute() {
+  if (!micGain) { setStatus("Turn the microphone on first."); return; }
+  micMuted = !micMuted;
+  applyMicGain();
+  setStatus(micMuted ? "Microphone muted." : "Microphone live.");
+}
+$("micBtn").onclick = enableMic;
+$("micMute").onclick = toggleMute;
+$("micGain").oninput = applyMicGain;
+function updateMeter() {
+  if (!micAnalyser) return;
+  micAnalyser.getFloatTimeDomainData(meterBuf);
+  let sum = 0;
+  for (let i = 0; i < meterBuf.length; i++) sum += meterBuf[i] * meterBuf[i];
+  const rms = Math.sqrt(sum / meterBuf.length);
+  $("meterBar").style.width = Math.min(100, rms * 300) + "%";
+}
+
+// ---------- Hotkeys ----------
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // Leave typing and button focus alone, so Enter on a button doesn't also take
+  if (e.target.closest?.("input, select, textarea, button")) return;
+  if (/^[1-9]$/.test(e.key)) {
+    const i = Number(e.key) - 1;
+    if (scenes[i]) { previewScene = i; selected = null; renderScenes(); }
+  } else if (e.key === "Enter") {
+    take();
+  } else if (e.key === "m" || e.key === "M") {
+    toggleMute();
+  }
+});
 
 // ---------- Sources ----------
 $("addScene").onclick = () => newScene();
@@ -286,54 +371,69 @@ function updateCamera(now) {
   cctx.restore();
 }
 
-// ---------- Program output ----------
-function layerRect(l, srcW, srcH) {
+// ---------- Drawing scenes ----------
+function layerRect(l, srcW, srcH, W, H) {
   const base = l.sizeOverride ? { ...PRESETS[l.preset], w: l.sizeOverride, h: l.sizeOverride } : PRESETS[l.preset];
-  const W = program.width, H = program.height;
-  let boxW = base.w * W, boxH = base.h * H;
+  const boxW = base.w * W, boxH = base.h * H;
   if (!srcW || !srcH) return { x: base.x * W, y: base.y * H, w: boxW, h: boxH };
   const s = Math.min(boxW / srcW, boxH / srcH);
   const w = srcW * s, h = srcH * s;
   return { x: base.x * W + (boxW - w) / 2, y: base.y * H + (boxH - h) / 2, w, h };
 }
 
-function drawProgram() {
-  pctx.fillStyle = "#000";
-  pctx.fillRect(0, 0, program.width, program.height);
-  const layers = scene()?.layers || [];
-  for (const l of layers) {
+function drawScene(ctx, s, W, H) {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+  for (const l of s?.layers || []) {
     if (!l.visible) continue;
+    if (l.type === "text") {
+      const r = layerRect(l, 0, 0, W, H);
+      ctx.fillStyle = "#fff"; ctx.font = `700 ${Math.round(H * 0.07)}px Figtree, sans-serif`;
+      ctx.textBaseline = "top"; ctx.fillText(l.text, r.x, r.y);
+      continue;
+    }
     let src = null, sw = 0, sh = 0;
     if (l.type === "cam" && camRunning) { src = camCanvas; sw = camCanvas.width; sh = camCanvas.height; }
     else if (l.type === "screen" && screenVideo.readyState >= 2) { src = screenVideo; sw = screenVideo.videoWidth; sh = screenVideo.videoHeight; }
     else if (l.type === "image" && l.image) { src = l.image; sw = l.image.width; sh = l.image.height; }
-    else if (l.type === "text") {
-      const r = layerRect(l, 0, 0);
-      pctx.fillStyle = "#fff"; pctx.font = `700 ${Math.round(program.height * 0.07)}px Figtree, sans-serif`;
-      pctx.textBaseline = "top"; pctx.fillText(l.text, r.x, r.y);
-      continue;
-    }
     if (!src) continue;
-    const r = layerRect(l, sw, sh);
-    pctx.drawImage(src, r.x, r.y, r.w, r.h);
+    const r = layerRect(l, sw, sh, W, H);
+    ctx.drawImage(src, r.x, r.y, r.w, r.h);
+  }
+}
+
+function drawFrame(now) {
+  drawScene(vctx, scenes[previewScene], preview.width, preview.height);
+  drawScene(pctx, scenes[liveScene], program.width, program.height);
+  if (trans) {
+    const t = (now - trans.start) / trans.dur;
+    if (t >= 1) trans = null;
+    else {
+      pctx.save(); pctx.globalAlpha = 1 - t;     // fade the frozen old frame out over the new scene
+      pctx.drawImage(snap, 0, 0); pctx.restore();
+    }
   }
 }
 
 function frame(now) {
   updateCamera(now);
-  drawProgram();
+  drawFrame(now);
+  updateMeter();
   sendVirtualCamera(now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-// ---------- Recording ----------
+// ---------- Recording (program video plus mic audio) ----------
 let recorder = null, chunks = [];
-$("recBtn").onclick = () => {
+$("recBtn").onclick = async () => {
   if (recorder) { recorder.stop(); return; }
+  if (!micDest) await enableMic();            // ask for the mic now so the recording has sound
   const stream = program.captureStream(30);
+  if (micDest) micDest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
   chunks = [];
-  recorder = new MediaRecorder(stream, { mimeType: "video/webm;codecs=vp8" });
+  const withAudio = !!micDest && MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus");
+  recorder = new MediaRecorder(stream, { mimeType: withAudio ? "video/webm;codecs=vp8,opus" : "video/webm;codecs=vp8" });
   recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
   recorder.onstop = () => {
     const url = URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
@@ -345,9 +445,9 @@ $("recBtn").onclick = () => {
   };
   recorder.start(1000);
   $("recBtn").textContent = "Stop recording";
-  setStatus("Recording the program output…");
+  setStatus(withAudio ? "Recording the program output with mic audio…" : "Recording the program output without mic audio (mic permission was not given).");
 };
 
-// Start with one scene
+// Start with one scene, live and in preview
 newScene("Main");
 renderScenes();

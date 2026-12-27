@@ -8,19 +8,25 @@ Run:  python virtual_cam_bridge.py
 Then open studio.html and click "Send to virtual camera".
 """
 import asyncio
+import os
 import cv2
 import numpy as np
 import pyvirtualcam
 import websockets
 
 HOST, PORT = "127.0.0.1", 8765   # local only; nothing leaves this computer
+# Which virtual camera driver to use. Leave unset to try OBS first, or set:
+#   CYCLOPS_VCAM_BACKEND=unitycapture   Windows, no OBS needed (install Unity Capture)
+#   CYCLOPS_VCAM_BACKEND=obs            Windows/macOS, needs OBS Virtual Camera
+#   CYCLOPS_VCAM_BACKEND=v4l2loopback   Linux, needs v4l2loopback
+BACKEND = os.environ.get("CYCLOPS_VCAM_BACKEND") or None
 W, H, FPS = 1280, 720, 30
 
 
 async def handle(ws):
     print("CYCLOPS Studio connected")
     try:
-        with pyvirtualcam.Camera(width=W, height=H, fps=FPS, fmt=pyvirtualcam.PixelFormat.RGB) as cam:
+        with pyvirtualcam.Camera(width=W, height=H, fps=FPS, fmt=pyvirtualcam.PixelFormat.RGB, backend=BACKEND) as cam:
             print(f"Virtual camera ready: {cam.device}")
             async for msg in ws:
                 if not isinstance(msg, (bytes, bytearray)):

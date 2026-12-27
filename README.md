@@ -1,20 +1,30 @@
-# CYCLOPS virtual camera bridge
+# CYCLOPS — 3D face mask
 
-Sends the CYCLOPS Studio program output to a virtual camera so Zoom, Teams, and Discord can use it.
+Runs entirely in the browser. Video and masks never leave your device.
 
-## One-time setup
-1. Install OBS Studio (https://obsproject.com). You only need its virtual camera driver.
-2. Open OBS once and click **Start Virtual Camera**, then **Stop Virtual Camera**. This registers the driver.
-3. Install Python 3.10+ and run:
-       pip install -r requirements.txt
+## Files
+- index.html, app.js
+- vendor/vision_bundle.mjs, vendor/wasm/   (MediaPipe runtime)
+- vendor/three/                             (Three.js + GLTFLoader)
+- vendor/face_landmarker.task               (MISSING: download it yourself)
+  Get it from https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
+  and save it as vendor/face_landmarker.task
 
-## Each session
-1. Start the bridge:  python virtual_cam_bridge.py
-2. Serve CYCLOPS:      python -m http.server 8000   (from the CYCLOPS folder)
-3. Open http://localhost:8000/studio.html, start the camera, and click **Send to virtual camera**.
-4. In Zoom or Teams, pick **OBS Virtual Camera** as the camera.
+## Run
+Camera needs localhost or HTTPS:
+    python -m http.server 8000
+Open http://localhost:8000
 
-## Notes
-- The bridge only listens on 127.0.0.1. Frames never leave your computer.
-- Windows and macOS are supported by pyvirtualcam with OBS. Linux needs v4l2loopback instead.
-- Untested: this bridge was written without running it against a real OBS driver.
+## Use
+1. Start camera.
+2. Upload a 3D mask (.glb or .gltf, max 25 MB). It is auto-centred and auto-scaled.
+3. If it faces backward, click Flip front. Adjust Scale and Offset Y.
+A jaw bone or a jawOpen morph target in the model makes the mouth move with your speech.
+
+## CYCLOPS Studio (built-in)
+Open http://localhost:8000/studio.html
+- Scenes and sources: add a Camera + mask, Screen share, Image overlay, or Text source.
+- Each source has a position preset (full, corners, or centre) and a size slider.
+- Program output: 1280x720, 30 FPS. Record saves a WebM file to your Downloads.
+- Mask: upload a .glb/.gltf in the 3D mask section.
+- Untested. Virtual camera for Zoom/Teams still needs OBS Virtual Camera with the Program window.
