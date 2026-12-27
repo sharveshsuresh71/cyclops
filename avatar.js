@@ -8,6 +8,40 @@ import * as THREE from './vendor/three/build/three.module.js';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from './vendor/three-vrm.module.js';
 import * as Kalidokit from './vendor/kalidokit.es.js';
+import { startGnmClient, gnmData } from './gnm-client.js';
+
+// GNM sends the 68 XR_ANDROID_face_tracking names (from gnm/shape/conversion/openxr,
+// openxr_avatar.py _OPENXR_EXPRESSION_NAMES). Values are 0..1, and 1 = closed for EyesClosed.
+const avg = (...xs) => xs.reduce((s, x) => s + (x ?? 0), 0) / xs.length;
+
+function rigFaceGnm(d) {
+  const em = vrm?.expressionManager;
+  const g = d.blendshapes;
+  if (em) {
+    // Blink: EyesClosed 1 = closed, same as VRM blink
+    em.setValue('blink', clamp(Math.max(g.EyesClosedL ?? 0, g.EyesClosedR ?? 0)));
+    // Mouth vowels: approximate from the GNM lip and jaw channels
+    const mouth = {
+      aa: g.JawDrop ?? 0,
+      ou: avg(g.LipFunnelerLT, g.LipFunnelerRT, g.LipFunnelerLB, g.LipFunnelerRB),
+      oh: avg(g.LipPuckerL, g.LipPuckerR),
+      ee: avg(g.LipStretcherL, g.LipStretcherR),
+    };
+    for (const [name, value] of Object.entries(mouth)) {
+      const prev = em.getValue?.(name) ?? 0;
+      em.setValue(name, clamp(lerp(clamp(value), prev, 0.5)));
+    }
+  }
+  if (d.pose) rigRotation('Neck', d.pose, 0.7, 0.4);
+  // Eyes: gaze from the EyesLook channels (right minus left, up minus down)
+  const gx = avg(g.EyesLookRightL, g.EyesLookRightR) - avg(g.EyesLookLeftL, g.EyesLookLeftR);
+  const gy = avg(g.EyesLookUpL, g.EyesLookUpR) - avg(g.EyesLookDownL, g.EyesLookDownR);
+  if (lookTargetObj) {
+    pupilSmooth.x = lerp(pupilSmooth.x, clamp(gx, -1, 1), 0.4);
+    pupilSmooth.y = lerp(pupilSmooth.y, clamp(gy, -1, 1), 0.4);
+    lookTargetObj.position.set(pupilSmooth.x * 0.6, 1.35 + pupilSmooth.y * 0.4, 1.2);
+  }
+}
 
 const $ = (id) => document.getElementById(id);
 const video = $('video'), canvas = $('gl'), statusEl = $('status');
@@ -39,6 +73,12 @@ const key = new THREE.DirectionalLight(0xffffff, 1.2);
 key.position.set(1, 1.5, 2);
 scene.add(key);
 const clock = new THREE.Clock();
+const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const lerp = (a, b, t) => a * (1 - t) + b * t;
+// Eyes look at this point (VRM look-at target), moved by the pupil direction
+const lookTargetObj = new THREE.Object3D();
+scene.add(lookTargetObj);
+const pupilSmooth = { x: 0, y: 0 };
 
 // Avatar state
 let vrm = null;                 // VRM avatar, if one is loaded
@@ -70,32 +110,59 @@ function rigRotation(name, rot, dampener = 1, lerp = 0.3) {
   node.quaternion.slerp(base.clone().multiply(delta), lerp);
 }
 
+function rigPosition(name, pos, dampener = 1, lerpAmount = 0.3) {
+  const node = boneNode(name);
+  if (!node || !pos) return;
+  node.position.lerp(new THREE.Vector3(pos.x * dampener, pos.y * dampener, pos.z * dampener), lerpAmount);
+}
+
 function setExpression(name, value) {
   vrm?.expressionManager?.setValue(name, Math.max(0, Math.min(1, value)));
 }
 
 function rigFace(f) {
   rigRotation('Neck', f.head, 0.7, 0.4);
-  rigRotation('Head', f.head, 0.3, 0.4);
-  // VRM only: blink and mouth shapes (Kalidokit eye openness: 1 = open; VRM blink: 1 = closed)
-  setExpression('blinkLeft', 1 - (f.eye?.l ?? 1));
-  setExpression('blinkRight', 1 - (f.eye?.r ?? 1));
-  const m = f.mouth?.shape;
-  if (m) {
-    setExpression('aa', m.A ?? 0); setExpression('ee', m.E ?? 0); setExpression('ih', m.I ?? 0);
-    setExpression('oh', m.O ?? 0); setExpression('ou', m.U ?? 0);
+  const em = vrm?.expressionManager;
+  if (!em) return;   // blink and mouth only exist on VRM models
+  // Blink: Kalidokit eye openness (1 = open) -> VRM blink (1 = closed), smoothed, then stabilised
+  const stab = Kalidokit.Face.stabilizeBlink ?? ((e) => e);
+  const prevBlink = em.getValue?.('blink') ?? 0;
+  const eye = stab({
+    l: lerp(clamp(1 - f.eye.l), prevBlink, 0.5),
+    r: lerp(clamp(1 - f.eye.r), prevBlink, 0.5),
+  }, f.head.y);
+  em.setValue('blink', eye.l);
+  // Mouth: smoothed vowel shapes
+  const m = f.mouth?.shape ?? {};
+  const mouth = { aa: m.A ?? 0, ee: m.E ?? 0, ih: m.I ?? 0, oh: m.O ?? 0, ou: m.U ?? 0 };
+  for (const [name, target] of Object.entries(mouth)) {
+    const prev = em.getValue?.(name) ?? 0;
+    em.setValue(name, clamp(lerp(target, prev, 0.5)));
+  }
+  // Pupils: move the VRM look-at target so the eyes follow your gaze
+  if (f.pupil) {
+    pupilSmooth.x = lerp(pupilSmooth.x, f.pupil.x, 0.4);
+    pupilSmooth.y = lerp(pupilSmooth.y, f.pupil.y, 0.4);
+    lookTargetObj.position.set(pupilSmooth.x * 0.6, 1.35 + pupilSmooth.y * 0.4, 1.2);
   }
 }
 
 function rigPose(p) {
   rigRotation('Spine', p.Spine, 0.45, 0.3);
   rigRotation('Chest', p.Spine, 0.25, 0.3);
+  rigRotation('LeftUpperLeg', p.LeftUpperLeg, 1, 0.3);
+  rigRotation('LeftLowerLeg', p.LeftLowerLeg, 1, 0.3);
+  rigRotation('RightUpperLeg', p.RightUpperLeg, 1, 0.3);
+  rigRotation('RightLowerLeg', p.RightLowerLeg, 1, 0.3);
   rigRotation('LeftUpperArm', p.LeftUpperArm, 1, 0.3);
   rigRotation('LeftLowerArm', p.LeftLowerArm, 1, 0.3);
   rigRotation('RightUpperArm', p.RightUpperArm, 1, 0.3);
   rigRotation('RightLowerArm', p.RightLowerArm, 1, 0.3);
   if (vrm) {
     rigRotation('Hips', p.Hips?.rotation, 0.7, 0.3);
+    if (p.Hips?.position) {
+      rigPosition('Hips', { x: -p.Hips.position.x, y: p.Hips.position.y + 1, z: -p.Hips.position.z }, 1, 0.07);
+    }
   }
 }
 
@@ -157,6 +224,7 @@ async function loadAvatar(file) {
       clearAvatar();
       vrm = loaded;
       scene.add(vrm.scene);
+      if (vrm.lookAt) vrm.lookAt.target = lookTargetObj;
       setStatus('VRM loaded. Start the camera.');
       return;
     }
@@ -217,8 +285,11 @@ function loop() {
   if (!running) return;
   const now = performance.now();
   if ((vrm || rig) && faceLandmarker && video.readyState >= 2) {
-    const faceLm = faceLandmarker.detectForVideo(video, now).faceLandmarks?.[0];
-    if (faceLm) {
+    const gnm = vrm && rig?.type !== 'rigid' ? gnmData() : null;
+    const faceLm = gnm ? null : faceLandmarker.detectForVideo(video, now).faceLandmarks?.[0];
+    if (gnm) {
+      rigFaceGnm(gnm);
+    } else if (faceLm) {
       const f = Kalidokit.Face.solve(faceLm, { runtime: 'mediapipe', video });
       if (f) {
         if (rig?.type === 'rigid') {
@@ -243,6 +314,6 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-startBtn.addEventListener('click', startCamera);
+startBtn.addEventListener('click', () => { startGnmClient(); startCamera(); });
 fileInput.addEventListener('change', (e) => loadAvatar(e.target.files[0]));
 window.addEventListener('pagehide', () => { running = false; stream?.getTracks().forEach((t) => t.stop()); });

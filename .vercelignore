@@ -9,3 +9,4 @@ profile/
 check-setup.ps1
 check-setup.sh
 .git/
+gnm-bridge/
