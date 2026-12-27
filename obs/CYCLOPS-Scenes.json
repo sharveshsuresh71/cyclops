@@ -1,127 +1,242 @@
 {
-  "name": "CYCLOPS",
-  "current_scene": "CYCLOPS - Mask Cam",
-  "current_program_scene": "CYCLOPS - Mask Cam",
-  "scene_order": [
-    { "name": "CYCLOPS - Mask Cam" },
-    { "name": "CYCLOPS - Streamer" },
-    { "name": "CYCLOPS - Gameplay Only" }
-  ],
-  "sources": [
-    {
-      "name": "CYCLOPS - Mask Cam",
-      "id": "scene",
-      "versioned_id": "scene",
-      "settings": {
-        "id_counter": 1,
-        "items": [
-          {
-            "name": "CYCLOPS Browser Window",
-            "id": 1,
-            "visible": true,
-            "locked": false,
-            "pos": { "x": 0.0, "y": 0.0 },
-            "scale": { "x": 1.0, "y": 1.0 },
-            "rot": 0.0,
-            "bounds_type": 0,
-            "bounds": { "x": 0.0, "y": 0.0 }
-          }
-        ]
-      }
-    },
-    {
-      "name": "CYCLOPS - Streamer",
-      "id": "scene",
-      "versioned_id": "scene",
-      "settings": {
-        "id_counter": 3,
-        "items": [
-          {
-            "name": "Gameplay Screen",
-            "id": 1,
-            "visible": true,
-            "locked": false,
-            "pos": { "x": 0.0, "y": 0.0 },
-            "scale": { "x": 1.0, "y": 1.0 },
-            "rot": 0.0,
-            "bounds_type": 0,
-            "bounds": { "x": 0.0, "y": 0.0 }
-          },
-          {
-            "name": "CYCLOPS Live Output",
-            "id": 2,
-            "visible": true,
-            "locked": false,
-            "pos": { "x": 1480.0, "y": 740.0 },
-            "scale": { "x": 0.3, "y": 0.3 },
-            "rot": 0.0,
-            "bounds_type": 0,
-            "bounds": { "x": 0.0, "y": 0.0 }
-          }
-        ]
-      }
-    },
-    {
-      "name": "CYCLOPS - Gameplay Only",
-      "id": "scene",
-      "versioned_id": "scene",
-      "settings": {
-        "id_counter": 1,
-        "items": [
-          {
-            "name": "Gameplay Screen",
-            "id": 1,
-            "visible": true,
-            "locked": false,
-            "pos": { "x": 0.0, "y": 0.0 },
-            "scale": { "x": 1.0, "y": 1.0 },
-            "rot": 0.0,
-            "bounds_type": 0,
-            "bounds": { "x": 0.0, "y": 0.0 }
-          }
-        ]
-      }
-    },
-    {
+ "name": "CYCLOPS",
+ "current_scene": "CYCLOPS - Mask Cam",
+ "current_program_scene": "CYCLOPS - Mask Cam",
+ "scene_order": [
+  {
+   "name": "CYCLOPS - Mask Cam"
+  },
+  {
+   "name": "CYCLOPS - Streamer"
+  },
+  {
+   "name": "CYCLOPS - Gameplay Only"
+  },
+  {
+   "name": "CYCLOPS - Animaze"
+  }
+ ],
+ "sources": [
+  {
+   "name": "CYCLOPS - Mask Cam",
+   "id": "scene",
+   "versioned_id": "scene",
+   "settings": {
+    "id_counter": 1,
+    "items": [
+     {
       "name": "CYCLOPS Browser Window",
-      "id": "window_capture",
-      "versioned_id": "window_capture",
-      "settings": {
-        "method": 2,
-        "window": "",
-        "cursor": false,
-        "client_area": false
+      "id": 1,
+      "visible": true,
+      "locked": false,
+      "pos": {
+       "x": 0.0,
+       "y": 0.0
       },
-      "comment": "Set 'window' to the Chrome or Edge window showing CYCLOPS (Properties > Window). Windows only."
-    },
-    {
+      "scale": {
+       "x": 1.0,
+       "y": 1.0
+      },
+      "rot": 0.0,
+      "bounds_type": 0,
+      "bounds": {
+       "x": 0.0,
+       "y": 0.0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "CYCLOPS - Streamer",
+   "id": "scene",
+   "versioned_id": "scene",
+   "settings": {
+    "id_counter": 3,
+    "items": [
+     {
       "name": "Gameplay Screen",
-      "id": "monitor_capture",
-      "versioned_id": "monitor_capture",
-      "settings": {
-        "monitor": 0,
-        "capture_cursor": true
+      "id": 1,
+      "visible": true,
+      "locked": false,
+      "pos": {
+       "x": 0.0,
+       "y": 0.0
       },
-      "comment": "Your main monitor. Change 'monitor' if your game is on another screen."
-    },
-    {
+      "scale": {
+       "x": 1.0,
+       "y": 1.0
+      },
+      "rot": 0.0,
+      "bounds_type": 0,
+      "bounds": {
+       "x": 0.0,
+       "y": 0.0
+      }
+     },
+     {
       "name": "CYCLOPS Live Output",
-      "id": "window_capture",
-      "versioned_id": "window_capture",
-      "settings": {
-        "method": 2,
-        "window": "",
-        "cursor": false,
-        "client_area": false
+      "id": 2,
+      "visible": true,
+      "locked": false,
+      "pos": {
+       "x": 1480.0,
+       "y": 740.0
       },
-      "comment": "Set 'window' to the CYCLOPS tab/window. The Live output panel appears when Streamer layout is on."
-    }
-  ],
-  "modules": {},
-  "transitions": [],
-  "groups": [],
-  "quick_transitions": [],
-  "saved_projectors": [],
-  "DesktopAudioDevice1": { "id": "wasapi_output_capture", "name": "Desktop Audio", "settings": {} },
-  "AuxAudioDevice1": { "id": "wasapi_input_capture", "name": "Mic/Aux", "settings": {} }
+      "scale": {
+       "x": 0.3,
+       "y": 0.3
+      },
+      "rot": 0.0,
+      "bounds_type": 0,
+      "bounds": {
+       "x": 0.0,
+       "y": 0.0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "CYCLOPS - Gameplay Only",
+   "id": "scene",
+   "versioned_id": "scene",
+   "settings": {
+    "id_counter": 1,
+    "items": [
+     {
+      "name": "Gameplay Screen",
+      "id": 1,
+      "visible": true,
+      "locked": false,
+      "pos": {
+       "x": 0.0,
+       "y": 0.0
+      },
+      "scale": {
+       "x": 1.0,
+       "y": 1.0
+      },
+      "rot": 0.0,
+      "bounds_type": 0,
+      "bounds": {
+       "x": 0.0,
+       "y": 0.0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "CYCLOPS Browser Window",
+   "id": "window_capture",
+   "versioned_id": "window_capture",
+   "settings": {
+    "method": 2,
+    "window": "",
+    "cursor": false,
+    "client_area": false
+   },
+   "comment": "Set 'window' to the Chrome or Edge window showing CYCLOPS (Properties > Window). Windows only."
+  },
+  {
+   "name": "Gameplay Screen",
+   "id": "monitor_capture",
+   "versioned_id": "monitor_capture",
+   "settings": {
+    "monitor": 0,
+    "capture_cursor": true
+   },
+   "comment": "Your main monitor. Change 'monitor' if your game is on another screen."
+  },
+  {
+   "name": "CYCLOPS Live Output",
+   "id": "window_capture",
+   "versioned_id": "window_capture",
+   "settings": {
+    "method": 2,
+    "window": "",
+    "cursor": false,
+    "client_area": false
+   },
+   "comment": "Set 'window' to the CYCLOPS tab/window. The Live output panel appears when Streamer layout is on."
+  },
+  {
+   "name": "Animaze Window",
+   "id": "window_capture",
+   "versioned_id": "window_capture",
+   "settings": {
+    "method": 2,
+    "window": "",
+    "cursor": false,
+    "client_area": false
+   },
+   "comment": "Set 'window' to the Animaze window (Properties > Window). Animaze runs its own webcam tracking; this captures its avatar output. Windows only."
+  },
+  {
+   "name": "CYCLOPS - Animaze",
+   "id": "scene",
+   "versioned_id": "scene",
+   "settings": {
+    "id_counter": 2,
+    "items": [
+     {
+      "name": "Animaze Window",
+      "id": 1,
+      "visible": true,
+      "locked": false,
+      "pos": {
+       "x": 0.0,
+       "y": 0.0
+      },
+      "scale": {
+       "x": 1.0,
+       "y": 1.0
+      },
+      "rot": 0.0,
+      "bounds_type": 0,
+      "bounds": {
+       "x": 0.0,
+       "y": 0.0
+      }
+     },
+     {
+      "name": "CYCLOPS Browser Window",
+      "id": 2,
+      "visible": true,
+      "locked": false,
+      "pos": {
+       "x": 1000.0,
+       "y": 540.0
+      },
+      "scale": {
+       "x": 0.25,
+       "y": 0.25
+      },
+      "rot": 0.0,
+      "bounds_type": 0,
+      "bounds": {
+       "x": 0.0,
+       "y": 0.0
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "modules": {},
+ "transitions": [],
+ "groups": [],
+ "quick_transitions": [],
+ "saved_projectors": [],
+ "DesktopAudioDevice1": {
+  "id": "wasapi_output_capture",
+  "name": "Desktop Audio",
+  "settings": {}
+ },
+ "AuxAudioDevice1": {
+  "id": "wasapi_input_capture",
+  "name": "Mic/Aux",
+  "settings": {}
+ }
 }

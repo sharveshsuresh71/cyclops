@@ -20,3 +20,11 @@ This scene collection is a starting point. OBS scene files are not fully documen
 ## Notes
 - Video stays on your computer. OBS and CYCLOPS run locally.
 - Keep CYCLOPS in its own browser window, not a tab you switch away from. A minimised window can stop updating.
+
+## Animaze + CYCLOPS (added)
+Animaze runs its own webcam tracking and avatars, and CYCLOPS runs its own mask. This scene shows both in one frame.
+1. Start Animaze and its avatar. Start CYCLOPS in its own Chrome or Edge window and turn on the camera.
+2. In OBS, scene "CYCLOPS - Animaze": open Properties on "Animaze Window" and choose the Animaze window. Then set "CYCLOPS Browser Window" to the CYCLOPS window.
+3. The CYCLOPS page sits in the bottom-right corner over the Animaze avatar. Drag or resize it in the scene.
+4. Use this scene for Virtual Camera, or in Animaze pick its Virtual Camera output.
+Note: both apps use your webcam, so pick the same camera in each, or run one of them on a second camera.
