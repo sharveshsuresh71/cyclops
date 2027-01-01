@@ -28,3 +28,16 @@ Open http://localhost:8000/studio.html
 - Program output: 1280x720, 30 FPS. Record saves a WebM file to your Downloads.
 - Mask: upload a .glb/.gltf in the 3D mask section.
 - Untested. Virtual camera for Zoom/Teams still needs OBS Virtual Camera with the Program window.
+
+## Character mode (LivLiv player)
+Open http://localhost:8000/character.html
+- Load a LivLiv character: a `.livliv` file, or a `model.json` folder with its images.
+- Start face tracking to move the character with your face (MediaPipe, on this device). Press Calibrate to set your resting pose.
+- Vendored from @livliv-dev/player 0.7.5 (Apache-2.0) in vendor/livliv/, licence and NOTICE included.
+- The face model (about 8 MB) downloads from jsDelivr and Google storage the first time.
+
+## Voice chat with Open-LLM-VTuber (phase 2)
+1. Run the Open-LLM-VTuber server on this device (default port 12393) with your LLM and TTS keys in its config.
+2. Open http://localhost:8000/character.html. The voice server status shows "connected".
+3. Type a message. The reply appears in the chat and is spoken, with the character's mouth moving to the audio.
+- Microphone input is not in this version yet.

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>CYCLOPS — Character mode</title>
+<meta name="description" content="Animate a LivLiv, VRM or PNGTuber character with your face, on your device." />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' blob: ws://localhost:12393 https://cdn.jsdelivr.net https://storage.googleapis.com; worker-src 'self' blob:" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root { --bg:#000; --ink:#f4f2ef; --dim:#8c8783; --line:rgba(244,242,239,.28); }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Inter",-apple-system,"Segoe UI",Helvetica,Arial,sans-serif; font-weight:300; min-height:100vh; min-height:100dvh; }
+  a { color:inherit; text-decoration:none; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:16px clamp(14px,2.6vw,34px); }
+  .wordmark { font-family:"Playfair Display","Times New Roman",serif; font-size:22px; }
+  .wordmark em { font-style:normal; }
+  header nav a { font-size:13px; margin-left:18px; opacity:.8; }
+  header nav a:hover { opacity:1; }
+  .stage { position:relative; width:min(100%, 960px); aspect-ratio:16/9; margin:0 auto; border:1px solid var(--line); border-radius:18px; overflow:hidden; background:#00b140; }
+  .stage canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .cam { position:absolute; right:12px; bottom:12px; width:160px; border-radius:10px; transform:scaleX(-1); opacity:.85; }
+  .controls { max-width:960px; margin:18px auto; padding:0 clamp(14px,2.6vw,34px); display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  button, .btn { min-height:44px; padding:10px 18px; border:1px solid rgba(244,242,239,.45); border-radius:999px; background:transparent; color:var(--ink); font:inherit; font-size:12px; letter-spacing:.14em; text-transform:uppercase; cursor:pointer; }
+  button:hover, .btn:hover { border-color:#fff; }
+  button:disabled { opacity:.4; cursor:default; }
+  input[type=file] { display:none; }
+  label { font-size:13px; color:var(--dim); }
+  #status { margin:0 auto; max-width:960px; padding:0 clamp(14px,2.6vw,34px); color:var(--dim); font-size:13px; line-height:1.5; min-height:2.5em; }
+  .chat { max-width:960px; margin:0 auto 24px; padding:0 clamp(14px,2.6vw,34px); }
+  .log { height:160px; overflow:auto; border:1px solid var(--line); border-radius:12px; padding:10px 14px; font-size:14px; line-height:1.5; }
+  .log p { margin:6px 0; } .log .me { color:var(--dim); }
+  .chat form { display:flex; gap:10px; margin-top:10px; }
+  .chat input[type=text] { flex:1; min-height:44px; padding:0 14px; border-radius:999px; border:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; }
+  #vt-status { font-size:12px; color:var(--dim); letter-spacing:.08em; text-transform:uppercase; margin-bottom:8px; }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration:.01ms !important; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="wordmark" href="index.html">CYC<em>LOPS</em></a>
+  <nav><a href="index.html">Home</a><a href="app.html">Mask app</a><a href="avatar.html">Avatar</a><a href="studio.html">Studio</a></nav>
+</header>
+
+<div class="stage" id="stage">
+  <canvas id="character"></canvas>
+</div>
+
+<div class="controls">
+  <label class="btn">Load character<input id="file" type="file" multiple accept=".livliv,.json,.webp,.png,.bin" /></label>
+  <button id="track" disabled>Start face tracking</button>
+  <button id="recal" disabled>Calibrate</button>
+</div>
+<p id="status">Load a LivLiv character (.livliv file, or model.json with its images). Then start face tracking to move it with your face.</p>
+
+<section class="chat">
+  <div id="vt-status">Voice server: off</div>
+  <div class="log" id="log" aria-live="polite"></div>
+  <form id="chatForm">
+    <input id="chatText" type="text" placeholder="Type a message to your character" autocomplete="off" />
+    <button id="send" type="submit" disabled>Send</button>
+  </form>
+</section>
+
+<script type="module" src="character.js"></script>
+</body>
+</html>
